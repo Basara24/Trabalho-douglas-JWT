@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Trabalho - Upload Múltiplo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap");
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Inter", sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        padding: 20px;
+        position: relative;
+        overflow-x: hidden;
+      }
+
+      body::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="white" opacity="0.1"/><circle cx="75" cy="75" r="1" fill="white" opacity="0.1"/><circle cx="50" cy="10" r="0.5" fill="white" opacity="0.1"/><circle cx="10" cy="60" r="0.5" fill="white" opacity="0.1"/><circle cx="90" cy="40" r="0.5" fill="white" opacity="0.1"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
+        pointer-events: none;
+      }
+
+      .container {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(20px);
+        padding: 40px;
+        border-radius: 24px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25),
+          0 0 0 1px rgba(255, 255, 255, 0.2);
+        max-width: 650px;
+        width: 100%;
+        position: relative;
+        transform: translateY(0);
+        transition: all 0.3s ease;
+      }
+
+      .container:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 35px 60px -12px rgba(0, 0, 0, 0.3),
+          0 0 0 1px rgba(255, 255, 255, 0.3);
+      }
+
+      h1 {
+        font-size: 2.5rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 15px;
+        text-align: center;
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        font-size: 1.1rem;
+        color: #64748b;
+        margin-bottom: 30px;
+        text-align: center;
+        font-weight: 400;
+        line-height: 1.6;
+      }
+
+      .form-group {
+        margin-bottom: 25px;
+      }
+
+      label {
+        display: block;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 12px;
+        font-size: 1.1rem;
+      }
+
+      .file-input-wrapper {
+        position: relative;
+        border: 2px dashed #cbd5e1;
+        border-radius: 16px;
+        padding: 30px;
+        text-align: center;
+        transition: all 0.3s ease;
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      }
+
+      .file-input-wrapper:hover {
+        border-color: #667eea;
+        background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 100%);
+        transform: translateY(-2px);
+      }
+
+      .file-input-wrapper.dragover {
+        border-color: #667eea;
+        background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+        transform: scale(1.02);
+      }
+
+      input[type="file"] {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      .file-input-label {
+        display: block;
+        color: #475569;
+        font-weight: 500;
+        font-size: 1.1rem;
+        margin-bottom: 8px;
+      }
+
+      .file-input-hint {
+        color: #94a3b8;
+        font-size: 0.9rem;
+      }
+
+      .upload-icon {
+        font-size: 2.5rem;
+        margin-bottom: 15px;
+        color: #667eea;
+      }
+
+      button {
+        width: 100%;
+        padding: 16px 24px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        font-weight: 600;
+        font-size: 1.1rem;
+        border-radius: 16px;
+        transition: all 0.3s ease;
+        cursor: pointer;
+        border: none;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.4);
+      }
+
+      button::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 255, 255, 0.2),
+          transparent
+        );
+        transition: left 0.5s;
+      }
+
+      button:hover:not(:disabled)::before {
+        left: 100%;
+      }
+
+      button:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 15px 35px -5px rgba(102, 126, 234, 0.6);
+      }
+
+      button:active:not(:disabled) {
+        transform: translateY(0);
+      }
+
+      button:disabled {
+        background: linear-gradient(135deg, #cbd5e1 0%, #94a3b8 100%);
+        cursor: not-allowed;
+        opacity: 0.7;
+        transform: none;
+        box-shadow: none;
+      }
+
+      .loading-spinner {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 2px solid #ffffff;
+        border-radius: 50%;
+        border-top-color: transparent;
+        animation: spin 1s ease-in-out infinite;
+        margin-right: 10px;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .message-box {
+        margin-top: 25px;
+        padding: 20px;
+        border-radius: 16px;
+        font-weight: 600;
+        display: none;
+        animation: slideIn 0.3s ease-out;
+        border-left: 4px solid;
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .message-box.success {
+        background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+        color: #065f46;
+        border-left-color: #10b981;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+      }
+
+      .message-box.error {
+        background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+        color: #991b1b;
+        border-left-color: #ef4444;
+        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+      }
+
+      .message-box.alert {
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        color: #92400e;
+        border-left-color: #f59e0b;
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
+      }
+
+      .file-preview {
+        margin-top: 15px;
+        padding: 15px;
+        background: rgba(102, 126, 234, 0.05);
+        border-radius: 12px;
+        border: 1px solid rgba(102, 126, 234, 0.1);
+      }
+
+      .file-preview h4 {
+        color: #334155;
+        margin-bottom: 10px;
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
+      .file-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .file-item {
+        background: white;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>📁 Upload Múltiplo</h1>
+      <p class="subtitle">
+        Selecione múltiplas imagens (PNG/JPEG) para enviar ao servidor. Máximo
+        10 arquivos, 5MB cada.
+      </p>
+
+      <div class="form-group">
+        <label for="arquivoInput">Arquivos para Upload:</label>
+        <div class="file-input-wrapper" id="fileWrapper">
+          <div class="upload-icon">📤</div>
+          <div class="file-input-label">Clique aqui ou arraste os arquivos</div>
+          <div class="file-input-hint">
+            PNG, JPEG • Máximo 10 arquivos • 5MB cada
+          </div>
+          <input
+            type="file"
+            id="arquivoInput"
+            name="meusArquivos"
+            multiple
+            accept="image/png, image/jpeg"
+          />
+        </div>
+        <div id="filePreview" class="file-preview" style="display: none">
+          <h4>Arquivos selecionados:</h4>
+          <div id="fileList" class="file-list"></div>
+        </div>
+      </div>
+
+      <button id="enviarBtn">
+        <span id="buttonText">Enviar Arquivos</span>
+        <span
+          id="loadingSpinner"
+          class="loading-spinner"
+          style="display: none"
+        ></span>
+      </button>
+
+      <div id="messageBox" class="message-box"></div>
+    </div>
+
+    <script>
+      const enviarBtn = document.getElementById("enviarBtn");
+      const messageBox = document.getElementById("messageBox");
+      const arquivoInput = document.getElementById("arquivoInput");
+      const fileWrapper = document.getElementById("fileWrapper");
+      const filePreview = document.getElementById("filePreview");
+      const fileList = document.getElementById("fileList");
+      const buttonText = document.getElementById("buttonText");
+      const loadingSpinner = document.getElementById("loadingSpinner");
+
+      enviarBtn.addEventListener("click", enviarArquivos);
+      arquivoInput.addEventListener("change", atualizarPreview);
+
+      fileWrapper.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        fileWrapper.classList.add("dragover");
+      });
+
+      fileWrapper.addEventListener("dragleave", () => {
+        fileWrapper.classList.remove("dragover");
+      });
+
+      fileWrapper.addEventListener("drop", (e) => {
+        e.preventDefault();
+        fileWrapper.classList.remove("dragover");
+        arquivoInput.files = e.dataTransfer.files;
+        atualizarPreview();
+      });
+
+      function exibirMensagem(mensagem, tipo) {
+        messageBox.textContent = mensagem;
+        messageBox.className = `message-box ${tipo}`;
+        messageBox.style.display = "block";
+      }
+
+      function limparMensagem() {
+        messageBox.textContent = "";
+        messageBox.className = "message-box";
+        messageBox.style.display = "none";
+      }
+
+      function atualizarPreview() {
+        const arquivos = arquivoInput.files;
+        if (arquivos.length > 0) {
+          filePreview.style.display = "block";
+          fileList.innerHTML = "";
+
+          Array.from(arquivos).forEach((arquivo, index) => {
+            const fileItem = document.createElement("div");
+            fileItem.className = "file-item";
+            fileItem.textContent = `${index + 1}. ${
+              arquivo.name
+            } (${formatarTamanho(arquivo.size)})`;
+            fileList.appendChild(fileItem);
+          });
+        } else {
+          filePreview.style.display = "none";
+        }
+      }
+
+      function formatarTamanho(bytes) {
+        if (bytes === 0) return "0 Bytes";
+        const k = 1024;
+        const sizes = ["Bytes", "KB", "MB", "GB"];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+      }
+
+      function mostrarLoading() {
+        buttonText.style.display = "none";
+        loadingSpinner.style.display = "inline-block";
+      }
+
+      function esconderLoading() {
+        buttonText.style.display = "inline";
+        loadingSpinner.style.display = "none";
+      }
+
+      async function enviarArquivos() {
+        limparMensagem();
+        enviarBtn.disabled = true;
+        mostrarLoading();
+
+        try {
+          const arquivos = arquivoInput.files;
+
+          if (arquivos.length === 0) {
+            exibirMensagem("Nenhum arquivo selecionado.", "alert");
+            return;
+          }
+
+          const formData = new FormData();
+
+          for (const arquivo of arquivos) {
+            formData.append("meusArquivos", arquivo);
+          }
+
+          const response = await fetch("http://localhost:3000/upload", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (response.ok) {
+            const resultado = await response.json();
+            exibirMensagem(
+              `sucesso ${resultado.arquivosEnviados} arquivo(s) enviado(s) com sucesso.`,
+              "success"
+            );
+          } else {
+            const erro = await response.json();
+            exibirMensagem(
+              `Erro: ${erro.message || "Erro desconhecido"}`,
+              "error"
+            );
+          }
+        } catch (error) {
+          console.error("Erro de requisição:", error);
+          exibirMensagem(
+            `Erro de conexão com o servidor. Verifique se o servidor está rodando em http://localhost:3000`,
+            "error"
+          );
+        } finally {
+          enviarBtn.disabled = false;
+          esconderLoading();
+        }
+      }
+    </script>
+  </body>
+</html>
