@@ -2,6 +2,8 @@ const express = require("express");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const bcrypt = require("bcryptjs");
+const userModel = require("./models/userModel");
 
 const app = express();
 const PORT = 3000;
@@ -55,6 +57,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// Middleware para parsing JSON
+app.use(express.json());
+
 // Middleware para debug de requisições
 app.use((req, res, next) => {
   if (req.method === "POST" && req.url === "/upload") {
@@ -63,6 +68,73 @@ app.use((req, res, next) => {
     console.log("Content-Length:", req.headers["content-length"]);
   }
   next();
+});
+
+// Rota para cadastro de usuário
+app.post("/register", async (req, res) => {
+  try {
+    console.log("=== NOVA REQUISIÇÃO DE CADASTRO ===");
+    console.log("Dados recebidos:", req.body);
+
+    const { username, email, password } = req.body;
+
+    // Validação dos campos obrigatórios
+    if (!username || !email || !password) {
+      console.log("❌ Campos obrigatórios não fornecidos");
+      return res.status(400).json({
+        message: "Username, email e password são obrigatórios.",
+      });
+    }
+
+    // Verificar se o username já existe
+    const existingUser = userModel.findByUsername(username);
+    if (existingUser) {
+      console.log("❌ Usuário já existe:", username);
+      return res.status(400).json({
+        message: "Username já existe. Escolha outro nome de usuário.",
+      });
+    }
+
+    // Verificar se o email já existe
+    const existingEmail = userModel.findByEmail(email);
+    if (existingEmail) {
+      console.log("❌ Email já existe:", email);
+      return res.status(400).json({
+        message: "Email já cadastrado. Use outro email.",
+      });
+    }
+
+    // Gerar hash da senha
+    console.log("🔐 Gerando hash da senha...");
+    const saltRounds = 10;
+    const passwordHash = await bcrypt.hash(password, saltRounds);
+    console.log("✅ Hash da senha gerado com sucesso");
+
+    // Criar novo usuário
+    const newUser = userModel.addUser({
+      username,
+      email,
+      passwordHash,
+    });
+
+    console.log("✅ Usuário cadastrado com sucesso:", newUser.username);
+
+    // Retornar resposta de sucesso (sem incluir o hash da senha)
+    res.status(201).json({
+      message: "Usuário cadastrado com sucesso!",
+      user: {
+        id: newUser.id,
+        username: newUser.username,
+        email: newUser.email,
+        createdAt: newUser.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("❌ Erro no cadastro:", error);
+    res.status(500).json({
+      message: "Erro interno do servidor.",
+    });
+  }
 });
 
 // Rota para upload múltiplo
@@ -138,11 +210,13 @@ app.use((error, req, res, next) => {
 // Rota de teste
 app.get("/", (req, res) => {
   res.json({
-    message: "Servidor de Upload Múltiplo funcionando!",
+    message: "Servidor de Upload Múltiplo e Cadastro de Usuários funcionando!",
     endpoints: {
+      "POST /register": "Cadastro de usuários com senha hasheada",
       "POST /upload": "Upload de múltiplos arquivos",
       "GET /": "Esta mensagem de teste",
     },
+    totalUsers: userModel.getUserCount(),
   });
 });
 
