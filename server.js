@@ -3,10 +3,13 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+require("dotenv").config();
 const userModel = require("./models/userModel");
 
 const app = express();
 const PORT = 3000;
+const JWT_SECRET = process.env.JWT_SECRET;
 
 // Configuração do Multer para upload múltiplo
 const storage = multer.diskStorage({
@@ -52,7 +55,7 @@ app.use((req, res, next) => {
   res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
   res.header(
     "Access-Control-Allow-Headers",
-    "Origin, X-Requested-With, Content-Type, Accept"
+    "Origin, X-Requested-With, Content-Type, Accept, Authorization"
   );
   next();
 });
@@ -137,49 +140,122 @@ app.post("/register", async (req, res) => {
   }
 });
 
-// Rota para upload múltiplo
-app.post("/upload", upload.array("meusArquivos", 10), (req, res) => {
+// Rota de Login
+app.post("/login", async (req, res) => {
   try {
-    console.log("=== NOVA REQUISIÇÃO DE UPLOAD ===");
-    console.log("Headers:", req.headers);
-    console.log("Content-Type:", req.headers["content-type"]);
-    console.log("Files recebidos:", req.files ? req.files.length : 0);
+    const { username, password } = req.body;
 
-    if (!req.files || req.files.length === 0) {
-      console.log("❌ Nenhum arquivo foi enviado");
-      return res.status(400).json({
-        message: "Nenhum arquivo foi enviado.",
-      });
+    if (!username || !password) {
+      return res
+        .status(400)
+        .json({ message: "Username e password são obrigatórios." });
     }
 
-    console.log(`✅ ${req.files.length} arquivo(s) recebido(s):`);
-    req.files.forEach((file, index) => {
-      console.log(
-        `  ${index + 1}. ${file.originalname} - ${file.size} bytes - ${
-          file.mimetype
-        }`
-      );
+    const user = userModel.findByUsername(username);
+    if (!user) {
+      return res.status(401).json({ message: "Credenciais inválidas." });
+    }
+
+    const senhaConfere = await bcrypt.compare(password, user.passwordHash);
+    if (!senhaConfere) {
+      return res.status(401).json({ message: "Credenciais inválidas." });
+    }
+
+    if (!JWT_SECRET) {
+      return res
+        .status(500)
+        .json({ message: "Configuração do servidor ausente (JWT_SECRET)." });
+    }
+
+    const token = jwt.sign({ userId: user.id }, JWT_SECRET, {
+      expiresIn: "1h",
     });
-
-    const resposta = {
-      message: "Upload realizado com sucesso!",
-      arquivosEnviados: req.files.length,
-      arquivos: req.files.map((file) => ({
-        nome: file.originalname,
-        tamanho: file.size,
-        caminho: file.path,
-      })),
-    };
-
-    console.log("📤 Enviando resposta:", resposta);
-    res.json(resposta);
+    return res.status(200).json({ token });
   } catch (error) {
-    console.error("❌ Erro no upload:", error);
-    res.status(500).json({
-      message: "Erro interno do servidor.",
-    });
+    console.error("❌ Erro no login:", error);
+    return res.status(500).json({ message: "Erro interno do servidor." });
   }
 });
+
+// Middleware de verificação de token
+function verificarToken(req, res, next) {
+  const authHeader = req.headers["authorization"] || "";
+  if (!authHeader) {
+    return res.status(401).json({ message: "Token ausente." });
+  }
+
+  const partes = authHeader.split(" ");
+  if (partes.length !== 2 || partes[0] !== "Bearer") {
+    return res
+      .status(401)
+      .json({ message: "Formato de autorização inválido." });
+  }
+
+  const token = partes[1];
+  if (!JWT_SECRET) {
+    return res
+      .status(500)
+      .json({ message: "Configuração do servidor ausente (JWT_SECRET)." });
+  }
+
+  jwt.verify(token, JWT_SECRET, (err, decoded) => {
+    if (err) {
+      return res.status(403).json({ message: "Token inválido." });
+    }
+    req.userId = decoded.userId;
+    return next();
+  });
+}
+
+// Rota para upload múltiplo
+app.post(
+  "/upload",
+  verificarToken,
+  upload.array("meusArquivos", 10),
+  (req, res) => {
+    try {
+      console.log("=== NOVA REQUISIÇÃO DE UPLOAD ===");
+      console.log("Headers:", req.headers);
+      console.log("Content-Type:", req.headers["content-type"]);
+      console.log("Files recebidos:", req.files ? req.files.length : 0);
+      console.log("👤 ID do usuário autenticado:", req.userId);
+
+      if (!req.files || req.files.length === 0) {
+        console.log("❌ Nenhum arquivo foi enviado");
+        return res.status(400).json({
+          message: "Nenhum arquivo foi enviado.",
+        });
+      }
+
+      console.log(`✅ ${req.files.length} arquivo(s) recebido(s):`);
+      req.files.forEach((file, index) => {
+        console.log(
+          `  ${index + 1}. ${file.originalname} - ${file.size} bytes - ${
+            file.mimetype
+          }`
+        );
+      });
+
+      const resposta = {
+        message: "Upload realizado com sucesso!",
+        arquivosEnviados: req.files.length,
+        arquivos: req.files.map((file) => ({
+          nome: file.originalname,
+          tamanho: file.size,
+          caminho: file.path,
+        })),
+      };
+
+      console.log("📤 Enviando resposta:", resposta);
+      res.json(resposta);
+    } catch (error) {
+      console.error("❌ Erro no upload:", error);
+      res.status(500).json({
+        message: "Erro interno do servidor.",
+      });
+    }
+  }
+);
 
 // Middleware para tratar erros do Multer
 app.use((error, req, res, next) => {
